@@ -1,0 +1,118 @@
+# MTN LibreChat docker-compose.yml
+# Changes from original:
+#   1. Added mtn_net network so LibreChat can reach MCP + stub API containers
+#   2. Added mtn-stub-api service (BSS stub REST API)
+#   3. Added mtn-mcp-server service (MCP server with all 18 tools)
+#   4. Mounted librechat.yaml config file into the api container
+#   5. Connected api container to mtn_net
+
+services:
+  api:
+    container_name: LibreChat
+    ports:
+      - "${PORT}:${PORT}"
+    depends_on:
+      - mongodb
+      - rag_api
+    image: registry.librechat.ai/danny-avila/librechat-dev:latest
+    restart: always
+    user: "${UID}:${GID}"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      - HOST=0.0.0.0
+      - MONGO_URI=mongodb://mongodb:27017/LibreChat
+      - MEILI_HOST=http://meilisearch:7700
+      - RAG_PORT=${RAG_PORT:-8000}
+      - RAG_API_URL=http://rag_api:${RAG_PORT:-8000}
+    volumes:
+      - type: bind
+        source: ./.env
+        target: /app/.env
+      # ── ADDED: mount your librechat.yaml ──────────────────────
+      - type: bind
+        source: ./librechat.yaml
+        target: /app/librechat.yaml
+      - ./images:/app/client/public/images
+      - ./uploads:/app/uploads
+      - ./logs:/app/logs
+    networks:
+      - default
+      - mtn_net                          # ← ADDED: connect to MTN network
+
+  mongodb:
+    container_name: chat-mongodb
+    image: mongo:8.0.17
+    restart: always
+    user: "${UID}:${GID}"
+    volumes:
+      - ./data-node:/data/db
+    command: mongod --noauth
+
+  meilisearch:
+    container_name: chat-meilisearch
+    image: getmeili/meilisearch:v1.35.1
+    restart: always
+    user: "${UID}:${GID}"
+    environment:
+      - MEILI_HOST=http://meilisearch:7700
+      - MEILI_NO_ANALYTICS=true
+      - MEILI_MASTER_KEY=${MEILI_MASTER_KEY}
+    volumes:
+      - ./meili_data_v1.35.1:/meili_data
+
+  vectordb:
+    container_name: vectordb
+    image: pgvector/pgvector:0.8.0-pg15-trixie
+    environment:
+      POSTGRES_DB: mydatabase
+      POSTGRES_USER: myuser
+      POSTGRES_PASSWORD: mypassword
+    restart: always
+    volumes:
+      - pgdata2:/var/lib/postgresql/data
+
+  rag_api:
+    container_name: rag_api
+    image: registry.librechat.ai/danny-avila/librechat-rag-api-dev-lite:latest
+    environment:
+      - DB_HOST=vectordb
+      - RAG_PORT=${RAG_PORT:-8000}
+    restart: always
+    depends_on:
+      - vectordb
+    env_file:
+      - .env
+
+  # ── ADDED: MTN BSS Stub API ──────────────────────────────────────────────
+  mtn-stub-api:
+    image: mtn-stub-api-mtn-stub-api       # built from mtn-stub-api project
+    container_name: mtn_stub_api
+    restart: unless-stopped
+    ports:
+      - "3001:3000"                         # accessible at localhost:3001 on host
+    networks:
+      - mtn_net
+
+  # ── ADDED: MTN MCP Server ────────────────────────────────────────────────
+  mtn-mcp-server:
+    image: mtn-mcp-server                  # built from mtn-mcp-server-v2-fixed project
+    container_name: mtn_mcp_server
+    restart: unless-stopped
+    environment:
+      - MTN_API_BASE_URL=http://mtn_stub_api:3000
+      - NODE_ENV=production
+    depends_on:
+      - mtn-stub-api
+    stdin_open: true
+    tty: false
+    networks:
+      - mtn_net
+
+volumes:
+  pgdata2:
+
+networks:
+  default:                                 # original LibreChat network
+  mtn_net:                                 # ← ADDED: shared MTN network
+    driver: bridge

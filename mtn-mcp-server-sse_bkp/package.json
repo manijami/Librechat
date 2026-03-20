@@ -1,0 +1,21 @@
+{
+  "name": "mtn-mcp-server",
+  "version": "3.0.0",
+  "description": "MTN BSS MCP Server — SSE transport (HTTP) for Docker deployment",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.0",
+    "node-fetch": "^3.3.2",
+    "express": "^4.18.2",
+    "sharp": "^0.33.2",
+    "canvas": "^2.11.2",
+    "chartjs-node-canvas": "^5.0.0",
+    "chart.js": "^4.4.0",
+    "tesseract.js": "^5.0.4"
+  }
+}

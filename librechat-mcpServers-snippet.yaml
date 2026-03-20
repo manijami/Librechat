@@ -1,0 +1,10 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# ONLY CHANGE NEEDED in your librechat.yaml
+# Replace the existing mcpServers block with this one
+# ─────────────────────────────────────────────────────────────────────────────
+
+mcpServers:
+  mtn-bss:
+    type: sse
+    url: http://mtn_mcp_server:5005/sse
+    timeout: 60000
